@@ -17,7 +17,7 @@ class FaderController:
         # ADC for reading the fader position.
         self.adc = ADC(27)
 
-        # PWM for moving the fader motor using TB6612.
+        # PWM for moving the fader motor using Adafruit TB6612.
         self.pwm1 = PWM(Pin(14))
         self.pwm1.freq(500)
         self.pwm1.duty_u16(0)
