@@ -1,0 +1,8 @@
+# PyCharm
+.idea/
+
+# Development directory.
+dev/
+
+# Windows files.
+desktop.ini
