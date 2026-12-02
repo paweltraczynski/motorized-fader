@@ -10,8 +10,9 @@ class FaderController:
     Reacts to the following UART communication commands:
     - read:
     - move:
-    Send back the fader position as:
-    - pos:
+    Send back the:
+    - fader position as pos:
+    - fader touch state as touch:
     """
     def __init__(self, mpr = None):
         # ADC for reading the fader position.
@@ -58,16 +59,6 @@ class FaderController:
 
         # Wait for the worker to start.
         time.sleep(1)
-
-        i2c = I2C(1, scl=Pin(11), sda=Pin(10), freq=400000)
-
-        # Scan for devices
-        devices = i2c.scan()
-
-        if devices:
-            print('I2C devices found:', [hex(device) for device in devices])
-        else:
-            print('No I2C devices found.')
 
     # --- Motor Commands. --- #
 
