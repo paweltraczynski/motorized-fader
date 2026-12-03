@@ -12,8 +12,8 @@ class FaderClient:
 
         # Last requested movement target.
         # None means no target has been set yet.
-        self.move_to = None
-        self.last_sent_move_to = None
+        self.move_request = None
+        self.last_sent_request = None
 
         # Track fader position and fader touch state.
         self.position = None
@@ -48,9 +48,9 @@ class FaderClient:
         """
         Converts a step number to a fader percentage.
 
-        :param step: A step number from 0 to self.fader_steps.
+        @param step: A step number from 0 to self.fader_steps.
 
-        :return: The corresponding fader percentage (0-100).
+        @return: The corresponding fader percentage (0-100).
         """
         step = min(max(step, 0), self.fader_steps)
         return step * (100.0 / self.fader_steps)
@@ -59,9 +59,9 @@ class FaderClient:
         """
         Returns the step number of the step nearest the current position.
 
-        :param from_position: The position to calculate the nearest step from.
+        @param from_position: The position to calculate the nearest step from.
 
-        :return: The step number from 0 to self.fader_steps.
+        @return: The step number from 0 to self.fader_steps.
         """
         step_size = 100.0 / self.fader_steps
         # +5 to round to the nearest integer.
@@ -71,6 +71,8 @@ class FaderClient:
     def stepChangeLevel(self, direction):
         """
         Changes volume by one step: +1 up, -1 down.
+
+        @param direction: Use 1 to step up or -1 to step down.
         """
         position = self.position
         target = self.step_target
@@ -107,6 +109,8 @@ class FaderClient:
     def read(self):
         """
         Returns the most recently reported fader position.
+
+        @return: The last reported position in percent, or None before an update.
         """
         return self.position
 
@@ -114,10 +118,10 @@ class FaderClient:
         """
         Sets the target position that should be sent by the communication loop.
 
-        :param percent: Desired position from 0.0 to 100.0 to move the fader to.
+        @param percent: Desired position from 0.0 to 100.0 to move the fader to.
         """
         self.step_target = None
-        self.move_to = min(max(percent, 0.0), 100.0)
+        self.move_request = (min(max(percent, 0.0), 100.0),)
 
     def levelUp(self):
         """
@@ -135,6 +139,14 @@ class FaderClient:
         """
         self.stepChangeLevel(-1)
 
+    def getTouch(self) -> bool:
+        """
+        Returns the most recently reported touch state.
+
+        @return: The last reported touch state, or False before an update.
+        """
+        return self.touch_state
+
     # --- Looped Workers. --- #
 
     def communicationLoop(self):
@@ -148,15 +160,13 @@ class FaderClient:
                 return
 
             try:
-                # Capture target before the rest of the loop, because the
-                # self.move_to target might change if the self.moveTo() method
-                # is called meanwhile.
-                target = self.move_to
-
-                if target is not None and target != self.last_sent_move_to:
+                # Each moveTo call publishes a distinct request.
+                request = self.move_request
+                if request is not None and request is not self.last_sent_request:
+                    target, = request
                     packet = 'move:{position:.2f}\n'.format(position=target)
                     self.uart.write(packet.encode('utf-8'))
-                    self.last_sent_move_to = target
+                    self.last_sent_request = request
                     print('sent:', packet.strip())
 
                 if self.uart.any():

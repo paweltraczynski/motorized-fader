@@ -13,21 +13,31 @@ class FaderController:
     Reacts to the following UART communication commands:
     - read:
     - move:
+
     Sends back the following data:
     - pos: the fader position
     - touch: the fader touch detection state.
-
-    @param pwm1_pin: Pin number for PWM1.
-    @param pwm2_pin: Pin number for PWM2.
-    @param stby_pin: Pin number for STBY.
-    @param tx_pin: Pin number for TX.
-    @param rx_pin: Pin number for RX.
-    @param mpr_scl_pin: Pin number for MPR121 SCL, or None if the MPR121 is not used.
-    @param mpr_sda_pin: Pin number for MPR121 SDA, or None if the MPR121 is not used.
     """
-    def __init__(self, pwm1_pin, pwm2_pin, stby_pin, tx_pin, rx_pin, mpr_scl_pin = None, mpr_sda_pin = None):
+    def __init__(self, adc_pin, pwm1_pin, pwm2_pin, stby_pin, tx_pin, rx_pin, mpr_scl_pin = None, mpr_sda_pin = None, touch_threshold=70):
+        """Initialize the fader hardware and start the movement worker.
+
+        @param adc_pin: Pin number for ADC.
+        @param pwm1_pin: Pin number for PWM1.
+        @param pwm2_pin: Pin number for PWM2.
+        @param stby_pin: Pin number for STBY.
+        @param tx_pin: Pin number for TX.
+        @param rx_pin: Pin number for RX.
+        @param mpr_scl_pin: Pin number for MPR121 SCL, or None if the MPR121 is not used.
+        @param mpr_sda_pin: Pin number for MPR121 SDA, or None if the MPR121 is not used.
+        @param touch_threshold: Filtered MPR121 values below this count as touch.
+        """
+        # Configuration options.
+        uart_id = 0
+        i2c_id = 1
+        self.touch_channel = 10
+
         # ADC for reading the fader position.
-        self.adc = ADC(27)
+        self.adc = ADC(adc_pin)
 
         # PWM for moving the fader motor using Adafruit TB6612.
         # @see https://www.adafruit.com/product/2448
@@ -45,13 +55,14 @@ class FaderController:
 
         # UART for communication with an external controller (e.g., Raspberry Pi).
         # TX - white cable, RX - black cable.
-        self.uart = UART(0, baudrate=115200, tx=Pin(tx_pin), rx=Pin(rx_pin))
+        self.uart = UART(uart_id, baudrate=115200, tx=Pin(tx_pin), rx=Pin(rx_pin))
 
         # I2C for communication with the MPR121 for touch detection.
         # @see https://www.adafruit.com/product/1982
+        self.touch_threshold = touch_threshold
         self.mpr = None
         if mpr_scl_pin is not None and mpr_sda_pin is not None:
-            i2c = I2C(1, scl=Pin(mpr_scl_pin), sda=Pin(mpr_sda_pin), freq=400000)
+            i2c = I2C(i2c_id, scl=Pin(mpr_scl_pin), sda=Pin(mpr_sda_pin), freq=400000)
             self.mpr = MPR121(i2c)
 
         # Target position to which the worker should move the fader.
@@ -79,7 +90,7 @@ class FaderController:
         """
         Drives the motor toward the higher fader position.
 
-        :param speed: The motor speed (0-100).
+        @param speed: The motor speed (0-100).
         """
         speed = min(max(speed, 0), 100)
         duty = int(speed / 100 * 65535)
@@ -91,7 +102,7 @@ class FaderController:
         """
         Drives the motor toward the lower fader position.
 
-        :param speed: The motor speed (0-100).
+        @param speed: The motor speed (0-100).
         """
         speed = min(max(speed, 0), 100)
         duty = int(speed / 100 * 65535)
@@ -110,7 +121,7 @@ class FaderController:
         """
         Applies dynamic braking and then stops the motor.
 
-        :param duration: Duration of dynamic braking in milliseconds.
+        @param duration: Duration of dynamic braking in milliseconds.
         """
         self.pwm1.duty_u16(65535)
         self.pwm2.duty_u16(65535)
@@ -129,9 +140,9 @@ class FaderController:
         This method is invoked from the communication worker loop,
         and the result is passed back over the serial port.
 
-        :param samples: Number of readings to average for noise reduction.
+        @param samples: Number of readings to average for noise reduction.
 
-        :return: The fader percent position, 0.0 to 100.0.
+        @return: The fader percent position, 0.0 to 100.0.
         """
         value_sum = 0
         for _ in range(samples):
@@ -154,7 +165,7 @@ class FaderController:
 
         This method is invoked from the communication worker loop.
 
-        :param percent: Desired position from 0.0 to 100.0.
+        @param percent: Desired position from 0.0 to 100.0.
         """
         # If the user holds the fader, don't issue movement requests.
         # This discards new moveTo() commands received while the fader is held.
@@ -170,6 +181,9 @@ class FaderController:
     def getTouch(self):
         """
         Returns touch state (true/false + touch int value).
+
+        @return: A dict with boolean 'touch' and integer 'value'.
+            Without a sensor, these are False and 0.
         """
         # Return if touch sensor is not used.
         if self.mpr is None:
@@ -178,10 +192,10 @@ class FaderController:
                 'value': 0,
             }
 
-        value = self.mpr.filtered_data(10)
+        value = self.mpr.filtered_data(self.touch_channel)
 
         return {
-            'touch': value < 70,
+            'touch': value < self.touch_threshold,
             'value': value,
         }
 
