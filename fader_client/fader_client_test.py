@@ -1,7 +1,7 @@
 from fader_client_micropython import FaderClient
 import time
 
-fader = FaderClient()
+fader = FaderClient(fader_steps = 16)
 
 try:
     # Test fader movement while block.

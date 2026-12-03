@@ -6,11 +6,15 @@ class FaderClient:
     """
     A fader client class for sending the fader commands to the fader controller.
     """
-    def __init__(self, serial_port='/dev/ttyAMA0'):
+    def __init__(self, serial_port='/dev/ttyAMA0', fader_steps = 16):
         """Open the serial port and start the communication worker.
 
         @param serial_port: Path to the UART or USB serial device.
+        @param fader_steps: Number of equal steps across 0 to 100%.
         """
+        if type(fader_steps) is not int or fader_steps <= 0:
+            raise ValueError('fader_steps must be a positive integer.')
+
         # UART for communication with external fader controller.
         self.uart = serial.Serial(
             serial_port,
@@ -29,7 +33,7 @@ class FaderClient:
         self.touch_state = False
 
         # How many steps make a 0 to 100%.
-        self.fader_steps = 16
+        self.fader_steps = fader_steps
 
         # Allows the background worker to exit cleanly on request,
         # e.g., when the script is interrupted in the IDE.

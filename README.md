@@ -278,7 +278,11 @@ the Pico before running a UART client.
        fader.exit()
    ```
 
-Use `levelUp()` and `levelDown()` to request single-step movement.
+Use `levelUp()` and `levelDown()` to request single-step movement. Both
+clients accept a positive integer `fader_steps` argument, which defaults
+to 16. Each step spans `100 / fader_steps` percentage points of travel.
+For example, `FaderClient(fader_steps=8)` uses 12.5 percentage points
+per step. Absolute targets passed to `moveTo()` are still percentages.
 
 On a second Pico, you can also run
 [fader_client_test.py](fader_client/fader_client_test.py) with the controller
