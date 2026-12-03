@@ -5,40 +5,53 @@ from mpr121 import MPR121
 
 class FaderController:
     """
-    A fader controller class for controlling the fader motor and reading its position.
+    A fader controller class for moving the fader and reading its position.
+
+    This class uses PWM to control the motorized fader motor.
+    An MPR121 is used to detect if the fader knob is being touched.
 
     Reacts to the following UART communication commands:
     - read:
     - move:
-    Send back the:
-    - fader position as pos:
-    - fader touch state as touch:
+    Sends back the following data:
+    - pos: the fader position
+    - touch: the fader touch detection state.
+
+    @param pwm1_pin: Pin number for PWM1.
+    @param pwm2_pin: Pin number for PWM2.
+    @param stby_pin: Pin number for STBY.
+    @param tx_pin: Pin number for TX.
+    @param rx_pin: Pin number for RX.
+    @param mpr_scl_pin: Pin number for MPR121 SCL, or None if the MPR121 is not used.
+    @param mpr_sda_pin: Pin number for MPR121 SDA, or None if the MPR121 is not used.
     """
-    def __init__(self, mpr = None):
+    def __init__(self, pwm1_pin, pwm2_pin, stby_pin, tx_pin, rx_pin, mpr_scl_pin = None, mpr_sda_pin = None):
         # ADC for reading the fader position.
         self.adc = ADC(27)
 
         # PWM for moving the fader motor using Adafruit TB6612.
-        self.pwm1 = PWM(Pin(14))
+        # @see https://www.adafruit.com/product/2448
+        self.pwm1 = PWM(Pin(pwm1_pin))
         self.pwm1.freq(500)
         self.pwm1.duty_u16(0)
 
-        self.pwm2 = PWM(Pin(15))
+        self.pwm2 = PWM(Pin(pwm2_pin))
         self.pwm2.freq(500)
         self.pwm2.duty_u16(0)
 
         # TB6612 STBY pin for activating the chip.
-        self.stby_pin = Pin(13, Pin.OUT)
+        self.stby_pin = Pin(stby_pin, Pin.OUT)
         self.stby_pin.value(1)
 
         # UART for communication with an external controller (e.g., Raspberry Pi).
         # TX - white cable, RX - black cable.
-        self.uart = UART(0, baudrate=115200, tx=Pin(16), rx=Pin(17))
+        self.uart = UART(0, baudrate=115200, tx=Pin(tx_pin), rx=Pin(rx_pin))
 
         # I2C for communication with the MPR121 for touch detection.
+        # @see https://www.adafruit.com/product/1982
         self.mpr = None
-        if mpr:
-            i2c = I2C(1, scl=Pin(11), sda=Pin(10), freq=400000)
+        if mpr_scl_pin is not None and mpr_sda_pin is not None:
+            i2c = I2C(1, scl=Pin(mpr_scl_pin), sda=Pin(mpr_sda_pin), freq=400000)
             self.mpr = MPR121(i2c)
 
         # Target position to which the worker should move the fader.
@@ -107,7 +120,7 @@ class FaderController:
     # --- Exposed Commands. --- #
 
     # These are commands that are exposed to the user.
-    # They are invoked from the communication worker loop.
+    # They are invoked through the communication worker loop.
 
     def read(self, samples: int = 3) -> float:
         """
@@ -395,6 +408,7 @@ class FaderController:
         # Send a position update between heartbeats when the position changes
         # by at least 0.5 percentage points.
         change_threshold = 0.5
+        pending = bytearray()
 
         while True:
             # Exit the loop on controller termination.
@@ -403,37 +417,41 @@ class FaderController:
 
             # Check for commands from the Raspberry Pi.
             if self.uart.any():
-                data = self.uart.readline()
-                if data is not None:
-                    try:
-                        if isinstance(data, bytes):
+                # An UART timeout can return a partial line. Buffer chunks
+                # until a newline marks the end of the packet.
+                chunk = self.uart.readline()
+                if isinstance(chunk, bytes) and chunk:
+                    pending.extend(chunk)
+                    if chunk.endswith(b'\n'):
+                        data = bytes(pending)
+                        del pending[:]
+
+                        try:
                             command = data.decode('utf-8').strip()
-                        else:
-                            command = data.strip()
 
-                        command_parts = command.split(':', 1)
-                        command_name = command_parts[0]
-                        command_argument = command_parts[1] if len(command_parts) > 1 else ''
+                            command_parts = command.split(':', 1)
+                            command_name = command_parts[0]
+                            command_argument = command_parts[1] if len(command_parts) > 1 else ''
 
-                        # Process move command.
-                        # Moves the fader to the specified position.
-                        if command_name == 'move':
-                            self.moveTo(float(command_argument))
+                            # Process move command.
+                            # Moves the fader to the specified position.
+                            if command_name == 'move':
+                                self.moveTo(float(command_argument))
 
-                        # Process read command.
-                        # Returns current position and touch state through UART.
-                        elif command_name == 'read':
-                            current_position = self.read()
-                            pos_packet = f'pos:{current_position:.2f}\n'
-                            self.uart.write(pos_packet.encode('utf-8'))
+                            # Process read command.
+                            # Returns current position and touch state through UART.
+                            elif command_name == 'read':
+                                current_position = self.read()
+                                pos_packet = f'pos:{current_position:.2f}\n'
+                                self.uart.write(pos_packet.encode('utf-8'))
 
-                            current_touch = int(self.getTouch()['touch'])
-                            touch_packet = f'touch:{current_touch}\n'
-                            self.uart.write(touch_packet.encode('utf-8'))
+                                current_touch = int(self.getTouch()['touch'])
+                                touch_packet = f'touch:{current_touch}\n'
+                                self.uart.write(touch_packet.encode('utf-8'))
 
-                    # Drop malformed serial packets.
-                    except Exception:
-                        pass
+                        # Drop malformed serial packets.
+                        except Exception:
+                            pass
 
             current_time = time.ticks_ms()
 

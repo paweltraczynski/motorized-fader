@@ -4,7 +4,7 @@ import _thread
 
 class FaderClient:
     """
-    A fader class for sending the fader commands to the fader controller.
+    A fader client class for sending the fader commands to the fader controller.
     """
     def __init__(self):
         # UART for communication with external fader controller.
@@ -15,8 +15,9 @@ class FaderClient:
         self.move_to = None
         self.last_sent_move_to = None
 
-        # Track fader position.
+        # Track fader position and fader touch state.
         self.position = None
+        self.touch_state = False
 
         # How many steps make a 0 to 100%.
         self.fader_steps = 16
@@ -140,6 +141,8 @@ class FaderClient:
         """
         Sends movement commands and receives position updates.
         """
+        pending = bytearray()
+
         while True:
             if self.stop_requested:
                 return
@@ -157,22 +160,33 @@ class FaderClient:
                     print('sent:', packet.strip())
 
                 if self.uart.any():
-                    data = self.uart.readline()
-                    if data is not None:
-                        try:
-                            if isinstance(data, bytes):
-                                packet = data.decode('utf-8').strip()
-                            else:
-                                packet = data.strip()
+                    # An UART timeout can return a partial line. Buffer chunks
+                    # until a newline marks the end of the packet.
+                    chunk = self.uart.readline()
+                    if isinstance(chunk, bytes) and chunk:
+                        pending.extend(chunk)
 
-                            if packet.startswith('pos:'):
-                                self.position = float(packet.split(':')[1])
-                        except Exception:
-                            pass
+                        if chunk.endswith(b'\n'):
+                            data = bytes(pending)
+                            del pending[:]
+
+                            try:
+                                packet = data.decode('utf-8').strip()
+                                # Position packet.
+                                if packet.startswith('pos:'):
+                                    self.position = float(packet.split(':')[1])
+                                # Touch state packet.
+                                elif packet.startswith('touch:'):
+                                    value = packet.split(':', 1)[1]
+                                    if value in ('0', '1'):
+                                        self.touch_state = value == '1'
+                            except (ValueError, IndexError):
+                                pass
 
             # If serial communication fails, try to reconnect.
             except OSError as exception:
                 print('Fader serial communication failed:', exception)
+                del pending[:]
                 self.reconnectSerialPort()
 
             time.sleep_ms(5)
