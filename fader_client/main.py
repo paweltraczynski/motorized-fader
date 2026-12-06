@@ -6,26 +6,58 @@ fader = FaderClient(fader_steps = 16)
 try:
     # Test fader movement while block.
     while True:
-        fader.moveTo(75.0)
-        time.sleep(1.0)
+        fader.moveTo(0)
+        time.sleep(1)
         print(fader.read())
 
-        fader.moveTo(45.0)
-        time.sleep(1.0)
+        for i in range(16):
+            fader.levelUp()
+            time.sleep(0.1)
+            print(fader.read())
+
+        time.sleep(1)
+
+        for i in range(16):
+            fader.levelDown()
+            time.sleep(0.1)
+            print(fader.read())
+
+        fader.moveTo(90.0)
+        time.sleep(1)
         print(fader.read())
 
         fader.moveTo(10.0)
-        time.sleep(1.0)
+        time.sleep(1)
         print(fader.read())
 
+        fader.moveTo(70.0)
+        time.sleep(1)
+        print(fader.read())
+
+        fader.moveTo(0)
+        time.sleep(1)
+        print(fader.read())
+
+        fader.moveTo(50.0)
+        time.sleep(1)
+        print(fader.read())
+
+        fader.moveTo(0.0)
+        time.sleep(1)
+        print(fader.read())
+        
+        fader.moveTo(10.0)
+        time.sleep(0.25)
+        print(fader.read())
+        
         fader.moveTo(20.0)
         time.sleep(0.25)
         print(fader.read())
-
+        
         fader.moveTo(30.0)
         time.sleep(0.25)
         print(fader.read())
-
+        
         fader.moveTo(40.0)
         time.sleep(0.25)
         print(fader.read())
@@ -47,11 +79,11 @@ try:
         print(fader.read())
 
         fader.moveTo(90.0)
-        time.sleep(1.0)
+        time.sleep(0.25)
         print(fader.read())
 
-        fader.moveTo(20.0)
-        time.sleep(1.0)
+        fader.moveTo(100.0)
+        time.sleep(1)
         print(fader.read())
 
 except KeyboardInterrupt:

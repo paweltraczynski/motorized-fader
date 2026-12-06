@@ -61,6 +61,13 @@ class FaderController:
         # @see https://www.adafruit.com/product/1982
         self.touch_threshold = touch_threshold
         self.mpr = None
+        # Share the latest successful touch sample between the workers.
+        self.touch_lock = _thread.allocate_lock()
+        self.last_touch = {
+            'touch': False,
+            'value': 0,
+        }
+
         if mpr_scl_pin is not None and mpr_sda_pin is not None:
             i2c = I2C(i2c_id, scl=Pin(mpr_scl_pin), sda=Pin(mpr_sda_pin), freq=400000)
             self.mpr = MPR121(i2c)
@@ -178,9 +185,12 @@ class FaderController:
         # Set the flag to True to notify the motor driving system.
         self.move_requested = True
 
-    def getTouch(self):
+    def getTouch(self, wait=True):
         """
         Returns touch state (true/false + touch int value).
+
+        @param wait: Wait for the sensor lock if another worker holds it.
+            If False, returns the last sample while the lock is busy.
 
         @return: A dict with boolean 'touch' and integer 'value'.
             Without a sensor, these are False and 0.
@@ -192,12 +202,20 @@ class FaderController:
                 'value': 0,
             }
 
-        value = self.mpr.filtered_data(self.touch_channel)
+        if not self.touch_lock.acquire(wait):
+            return self.last_touch.copy()
 
-        return {
-            'touch': value < self.touch_threshold,
-            'value': value,
-        }
+        try:
+            value = self.mpr.filtered_data(self.touch_channel)
+
+            self.last_touch = {
+                'touch': value < self.touch_threshold,
+                'value': value,
+            }
+
+            return self.last_touch.copy()
+        finally:
+            self.touch_lock.release()
 
     # --- Looped Workers. --- #
 
@@ -228,6 +246,10 @@ class FaderController:
         brake_from = 6.0
         # Skip approach braking on shorter moves.
         brake_min_move_distance = 12.0
+        # Minimum travel in percentage points for an overshoot correction.
+        reverse_correction_min_distance = 12
+        # Limit the time spent driving back toward an overshot target.
+        reverse_correction_max_ms = 30
         # Maximum braking distance.
         brake_max_distance = 12.0
         # Extend the braking distance by how far the fader would travel at
@@ -254,7 +276,7 @@ class FaderController:
                 integral = 0.0
                 prev_error = target - self.read(samples = 3)
                 initial_direction = 1 if prev_error > 0 else -1
-                reverse_started = False
+                reverse_start_ms = None
                 self.move_distance = abs(prev_error)
                 previous_abs_error = self.move_distance
                 previous_sample_ms = time.ticks_ms()
@@ -271,7 +293,7 @@ class FaderController:
                     # Stop current movement if the user holds the fader.
                     # This cancels an active move when the user grabs
                     # the fader mid-travel.
-                    if self.getTouch()['touch']:
+                    if self.getTouch(wait=False)['touch']:
                         break
 
                     # Update movement variables if the target changes mid-flight.
@@ -281,11 +303,18 @@ class FaderController:
                         integral = 0.0
                         prev_error = target - self.read(samples = 3)
                         initial_direction = 1 if prev_error > 0 else -1
-                        reverse_started = False
+                        reverse_start_ms = None
                         self.move_distance = abs(prev_error)
                         previous_abs_error = self.move_distance
                         previous_sample_ms = time.ticks_ms()
                         brake_applied = False
+
+                    if (
+                        reverse_start_ms is not None
+                        and time.ticks_diff(time.ticks_ms(), reverse_start_ms)
+                        >= reverse_correction_max_ms
+                    ):
+                        break
 
                     # Read the current position and calculate the error.
                     current_pos = self.read(samples = 2)
@@ -379,12 +408,15 @@ class FaderController:
                         if speed < min_speed:
                             speed = min_speed
 
-                    # Allow one reverse correction per target.
+                    # Allow one reverse correction on sufficiently long moves.
                     direction = 1 if error > 0 else -1
                     if direction != initial_direction:
-                        reverse_started = True
+                        if self.move_distance < reverse_correction_min_distance:
+                            break
+                        if reverse_start_ms is None:
+                            reverse_start_ms = time.ticks_ms()
                         speed = min(speed, 30)
-                    elif reverse_started:
+                    elif reverse_start_ms is not None:
                         break
 
                     if direction > 0:
@@ -438,7 +470,7 @@ class FaderController:
                     pending.extend(chunk)
                     if chunk.endswith(b'\n'):
                         data = bytes(pending)
-                        del pending[:]
+                        pending = bytearray()
 
                         try:
                             command = data.decode('utf-8').strip()

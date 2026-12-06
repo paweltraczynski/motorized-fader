@@ -185,7 +185,7 @@ class FaderClient:
 
                         if chunk.endswith(b'\n'):
                             data = bytes(pending)
-                            del pending[:]
+                            pending = bytearray()
 
                             try:
                                 packet = data.decode('utf-8').strip()
