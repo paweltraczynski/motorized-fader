@@ -60,7 +60,7 @@ class FaderController:
         # I2C for communication with the MPR121 for touch detection.
         # @see https://www.adafruit.com/product/1982
         self.touch_threshold = touch_threshold
-        self.mpr = None
+        self.mpr = None  # type: MPR121 | None
         # Share the latest successful touch sample between the workers.
         self.touch_lock = _thread.allocate_lock()
         self.last_touch = {
@@ -465,8 +465,10 @@ class FaderController:
             if self.uart.any():
                 # An UART timeout can return a partial line. Buffer chunks
                 # until a newline marks the end of the packet.
-                chunk = self.uart.readline()
-                if isinstance(chunk, bytes) and chunk:
+                # MicroPython UART.readline() returns bytes or None.
+                # noinspection PyTypeChecker
+                chunk = self.uart.readline() # type: bytes | None
+                if chunk:
                     pending.extend(chunk)
                     if chunk.endswith(b'\n'):
                         data = bytes(pending)

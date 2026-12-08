@@ -7,20 +7,22 @@ try:
     # Test fader movement while block.
     while True:
         fader.moveTo(0)
-        time.sleep(1)
+        time.sleep(0.5)
         print(fader.read())
 
         for i in range(16):
             fader.levelUp()
-            time.sleep(0.1)
+            time.sleep(0.5)
             print(fader.read())
 
-        time.sleep(1)
+        time.sleep(0.5)
 
         for i in range(16):
             fader.levelDown()
-            time.sleep(0.1)
+            time.sleep(0.5)
             print(fader.read())
+
+        time.sleep(0.5)
 
         fader.moveTo(90.0)
         time.sleep(1)
@@ -47,44 +49,46 @@ try:
         print(fader.read())
         
         fader.moveTo(10.0)
-        time.sleep(0.25)
+        time.sleep(0.5)
         print(fader.read())
         
         fader.moveTo(20.0)
-        time.sleep(0.25)
+        time.sleep(0.5)
         print(fader.read())
         
         fader.moveTo(30.0)
-        time.sleep(0.25)
+        time.sleep(0.5)
         print(fader.read())
         
         fader.moveTo(40.0)
-        time.sleep(0.25)
+        time.sleep(0.5)
         print(fader.read())
 
         fader.moveTo(50.0)
-        time.sleep(0.25)
+        time.sleep(0.5)
         print(fader.read())
 
         fader.moveTo(60.0)
-        time.sleep(0.25)
+        time.sleep(0.5)
         print(fader.read())
 
         fader.moveTo(70.0)
-        time.sleep(0.25)
+        time.sleep(0.5)
         print(fader.read())
         
         fader.moveTo(80.0)
-        time.sleep(0.25)
+        time.sleep(0.5)
         print(fader.read())
 
         fader.moveTo(90.0)
-        time.sleep(0.25)
+        time.sleep(0.5)
         print(fader.read())
 
         fader.moveTo(100.0)
-        time.sleep(1)
+        time.sleep(0.5)
         print(fader.read())
+
+        time.sleep(0.5)
 
 except KeyboardInterrupt:
     print("Stopping fader test...")

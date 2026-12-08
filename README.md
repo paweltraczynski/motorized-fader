@@ -35,11 +35,14 @@ It handles the following:
 The client can request a position directly or move in configurable equal steps
 across the fader's travel.
 
-The following photo shows the completed fader assembly with the slider,
-controller
-Pico, motor driver, and MPR121 sensor visible.
+The photos below show the completed fader controller assembly, including
+the slider, Raspberry Pi Pico, motor driver, and MPR121 touch sensor.
 
 <img src="images/project_overview_1.jpg" alt="Completed fader assembly with the slider, controller Pico, motor driver, and MPR121 sensor visible." width="500">
+
+View from the top:
+
+<img src="images/project_overview_2.jpg" alt="Completed fader assembly with the slider, controller Pico, motor driver, and MPR121 sensor visible." width="500">
 
 ## The build process
 
@@ -85,11 +88,11 @@ makes the reported position decrease, power off and swap the two motor leads.
 
 The following photo shows the bottom of the completed PCB.
 
-<img src="images/project_bottom.jpg" alt="The bottom of the completed PCB" width="500">
+<img src="images/project_bottom_1.jpg" alt="The bottom of the completed PCB" width="500">
 
 And here you can see all ports soldered to the PCB.
 
-<img src="images/ports.jpg" alt="All ports soldered to the PCB" width="500">
+<img src="images/project_bottom_2.jpg" alt="All ports soldered to the PCB" width="500">
 
 ## Setting up the controller
 
@@ -128,10 +131,8 @@ highest held reading and the lowest released reading when the ranges
 are separate. For example, if the reading is around 40 when held and 115
 when released, the default of 70 falls between them.
 
-In the
-[fader_controller.py](fader_controller/fader_controller.py) file there are
-few more configuration options in the `# Configuration options.` block.
-You can adjust them if you need to:
+Both controller files define these settings in the
+`# Configuration options.` block.
 
 | Option | Default | What to adjust |
 | --- | --- | --- |
@@ -144,6 +145,10 @@ MPR121 pins to enable touch detection or omit both for a build without the
 sensor. Keep [mpr121.py](fader_controller/mpr121.py) on the Pico because the
 controller imports it at startup. The driver uses I2C address `0x5A` by
 default.
+
+The following photo shows a controller with the fader potentiometer connected:
+
+<img src="images/connected_fader.jpg" alt="The controller with the fader potentiometer connected" width="500">
 
 ## MicroPython client on a second Raspberry Pi Pico
 
@@ -168,11 +173,19 @@ that support the selected peripheral.
 The following photo shows the Pico-to-Pico test in use where both Pico
 boards are connected over UART.
 
-<img src="images/pico-to-pico.jpg" alt="Pico-to-Pico test in use" width="500">
+<img src="images/pico_to_pico.jpg" alt="Pico-to-Pico test in use" width="500">
 
-And this photo shows the console of the Pico that is running the client script.
+You can see which GPIO pins are used in the client pico:
 
-<img src="images/client-console.jpg" alt="Client Pico console view" width="500">
+<img src="images/client_pico_gpio.jpg" alt="Pico-to-Pico test pins" width="500">
+
+Close-up view of the controller connections:
+
+<img src="images/connections.jpg" alt="Client Pico controller connections" width="500">
+
+And this photo shows the console of the Pico that is running the client script, which shows movement requests and a result after each request:
+
+<img src="images/client_console.jpg" alt="Client Pico console view" width="500">
 
 ## CPython client on a Raspberry Pi 5
 
@@ -224,6 +237,17 @@ returns the most recent touch state. Before receiving updates, these start as
    and [mpr121.py](fader_controller/mpr121.py) to the Pico's filesystem root.
 3. Reset the Pico. MicroPython runs `main.py` on startup and begins streaming
    position and touch state.
+
+**Without an MPR121:** Omit both `mpr_scl_pin` and `mpr_sda_pin` from
+the constructor call in `main.py` and in `fader_controller_test.py` if
+you run the local movement test. Copy `mpr121.py` as directed in step 2.
+
+Either controller version uses the same wiring and UART commands.
+The original adjusts motor drive based on position error and uses
+closing speed to time braking. The alternative also uses measured
+speed to adjust motor drive during movement. To use
+[fader_controller_2.py](fader_controller/fader_controller_2.py), copy it
+to the Pico as `fader_controller.py` in step 2.
 
 To test movement or touch directly on the controller, stop the running
 program and back up the normal `main.py` on the Pico. Copy
@@ -288,6 +312,16 @@ On a second Pico, you can also run
 [fader_client_test.py](fader_client/fader_client_test.py) with the controller
 running its normal `main.py`. The script sends a series of targets over UART
 and prints the reported positions.
+
+## More photos
+
+Another project overview photo:
+
+<img src="images/project_overview_3.jpg" alt="Completed fader assembly with the slider, controller Pico, motor driver, and MPR121 sensor visible." width="500">
+
+Used Adafruit boards:
+
+<img src="images/adafruit_boards.jpg" alt="Adafruit boards used by the controller." width="500">
 
 ## License
 
