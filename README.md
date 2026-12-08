@@ -162,9 +162,10 @@ refer to GPIO labels.
 | GP17 | GP4 | Client TX to controller RX |
 | GND | GND | Common ground |
 
-The demo client uses UART1. To use different pins or a different UART,
-update the UART initialization in the MicroPython client and choose pins
-that support the selected peripheral.
+The demo initializes UART1 at 115200 baud with GP4 (TX) and GP5 (RX)
+and passes it as `uart` to `FaderClient`. To use another UART or pin
+pair, change the initialization in your script and use pins supported
+by the selected peripheral.
 
 The following photo shows the Pico-to-Pico test in use where both Pico
 boards are connected over UART.
@@ -192,12 +193,15 @@ for UART and Python's threading module for its background worker.
 Connect the Pi's UART TX to controller RX and Pi RX to controller TX, with
 a shared ground. On Raspberry Pi OS, enable the UART that corresponds to
 the pins you wired and disable the login console on that UART.
-`FaderClient()` opens `/dev/ttyAMA0` by default. Pass `serial_port` to select
-another UART or a USB-to-serial adapter. Use the device path your setup
-exposes.
+Open the serial device with PySerial and pass it as `uart` to
+`FaderClient`. Use the device path for your UART or USB-to-serial adapter.
 
 ```python
-fader = FaderClient(serial_port='/dev/ttyUSB0')
+import serial
+from fader_client_cpython import FaderClient
+
+uart = serial.Serial('/dev/ttyUSB0', 115200, timeout=0.02, write_timeout=0.1)
+fader = FaderClient(uart=uart)
 ```
 
 ## UART communication and commands
@@ -274,19 +278,26 @@ the Pico before running a UART client.
      ```
 
    - **Pico:** Install MicroPython, copy the MicroPython client module to
-     the Pico's filesystem root, and run the example there. Change the
-     import to `from fader_client_micropython import FaderClient`.
+     the Pico's filesystem root, and run the example there. Switch to the
+     Pico setup shown in the example.
 
 3. Run this example to request a move and watch position and touch updates.
 
    ```python
    import time
    # Raspberry Pi 5
+   import serial
    from fader_client_cpython import FaderClient
-   # Pico
-   # from fader_client_micropython import FaderClient
+   uart = serial.Serial(
+       '/dev/ttyAMA0', 115200, timeout=0.02, write_timeout=0.1
+   )
+   fader = FaderClient(uart=uart)
 
-   fader = FaderClient()
+   # Pico: use these lines in place of the Raspberry Pi 5 setup.
+   # from machine import Pin, UART
+   # from fader_client_micropython import FaderClient
+   # uart = UART(1, baudrate=115200, tx=Pin(4), rx=Pin(5))
+   # fader = FaderClient(uart=uart)
    try:
        fader.moveTo(75)
        while True:
@@ -301,13 +312,22 @@ the Pico before running a UART client.
 Use `levelUp()` and `levelDown()` to request single-step movement. Both
 clients accept a positive integer `fader_steps` argument, which defaults
 to 16. Each step spans `100 / fader_steps` percentage points of travel.
-For example, `FaderClient(fader_steps=8)` uses 12.5 percentage points
-per step. Absolute targets passed to `moveTo()` are still percentages.
+For example, passing `fader_steps=8` uses 12.5 percentage points per
+step. Absolute targets passed to `moveTo()` are still percentages.
 
-On a second Pico, you can also run
-[fader_client_test.py](fader_client/fader_client_test.py) with the controller
-running its normal `main.py`. The script sends a series of targets over UART
-and prints the reported positions.
+To run the movement demo on a second Pico, copy these files to its root.
+
+- [main.py](fader_client/main.py)
+- [fader_client_test_micropython.py](fader_client/fader_client_test_micropython.py)
+- [fader_client_micropython.py](fader_client/fader_client_micropython.py)
+
+Keep the controller running its normal `main.py` and reset the client
+Pico. The client's `main.py` imports and runs the test.
+
+On the Raspberry Pi 5, run
+[fader_client_test_cpython.py](fader_client/fader_client_test_cpython.py)
+and set the serial device path to match your setup. Both scripts send
+a series of targets over UART and print the reported positions.
 
 ## More photos
 

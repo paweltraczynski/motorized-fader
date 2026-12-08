@@ -1,4 +1,3 @@
-import serial
 import time
 import threading
 
@@ -6,22 +5,17 @@ class FaderClient:
     """
     A fader client class for sending the fader commands to the fader controller.
     """
-    def __init__(self, serial_port='/dev/ttyAMA0', fader_steps = 16):
-        """Open the serial port and start the communication worker.
+    def __init__(self, uart, fader_steps=16):
+        """Start the communication worker with an initialized UART.
 
-        @param serial_port: Path to the UART or USB serial device.
+        @param uart: Open PySerial port for the controller link.
         @param fader_steps: Number of equal steps across 0 to 100%.
         """
         if type(fader_steps) is not int or fader_steps <= 0:
             raise ValueError('fader_steps must be a positive integer.')
 
         # UART for communication with external fader controller.
-        self.uart = serial.Serial(
-            serial_port,
-            baudrate=115200,
-            timeout=0.02,
-            write_timeout=0.1,
-        )
+        self.uart = uart
 
         # Last requested movement target.
         # None means no target has been set yet.
@@ -210,7 +204,7 @@ class FaderClient:
                                 pass
 
             # If serial communication fails, try to reconnect.
-            except (serial.SerialException, OSError) as exception:
+            except OSError as exception:
                 print('Fader serial communication failed:', exception)
                 del pending[:]
                 self.reconnectSerialPort()
@@ -230,7 +224,7 @@ class FaderClient:
             try:
                 self.uart.close()
                 self.uart.open()
-            except (serial.SerialException, OSError) as exception:
+            except OSError as exception:
                 print('Fader serial reconnect failed:', exception)
 
                 # Wait one second, checking for shutdown every 50 ms.

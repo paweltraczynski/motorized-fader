@@ -1,4 +1,3 @@
-from machine import Pin, UART
 import time
 import _thread
 
@@ -6,16 +5,17 @@ class FaderClient:
     """
     A fader client class for sending the fader commands to the fader controller.
     """
-    def __init__(self, fader_steps = 16):
-        """Initialize the UART and start the communication worker.
+    def __init__(self, uart, fader_steps=16):
+        """Start the communication worker with an initialized UART.
 
+        @param uart: Initialized hardware UART for the controller link.
         @param fader_steps: Number of equal steps across 0 to 100%.
         """
         if type(fader_steps) is not int or fader_steps <= 0:
             raise ValueError('fader_steps must be a positive integer.')
 
         # UART for communication with external fader controller.
-        self.uart = UART(1, baudrate=115200, tx=Pin(4), rx=Pin(5))
+        self.uart = uart
 
         # Last requested movement target.
         # None means no target has been set yet.
@@ -219,8 +219,8 @@ class FaderClient:
                 return
 
             try:
-                self.uart.deinit()
-                self.uart.init(baudrate=115200, tx=Pin(4), rx=Pin(5))
+                # Reinitialize using the caller's current UART settings.
+                self.uart.init()
             except OSError as exception:
                 print('Fader serial reconnect failed:', exception)
 
