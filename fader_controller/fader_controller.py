@@ -1,4 +1,4 @@
-from machine import Pin, PWM, ADC, UART, I2C
+from machine import Pin, PWM, ADC
 import time
 import _thread
 from mpr121 import MPR121
@@ -18,23 +18,19 @@ class FaderController:
     - pos: the fader position
     - touch: the fader touch detection state.
     """
-    def __init__(self, adc_pin, pwm1_pin, pwm2_pin, stby_pin, tx_pin, rx_pin, mpr_scl_pin = None, mpr_sda_pin = None, touch_threshold=70):
+    def __init__(self, adc_pin, pwm1_pin, pwm2_pin, stby_pin, uart, mpr_i2c=None, pwm_freq=500, touch_threshold=70, touch_channel=10):
         """Initialize the fader hardware and start the movement worker.
 
         @param adc_pin: Pin number for ADC.
         @param pwm1_pin: Pin number for PWM1.
         @param pwm2_pin: Pin number for PWM2.
         @param stby_pin: Pin number for STBY.
-        @param tx_pin: Pin number for TX.
-        @param rx_pin: Pin number for RX.
-        @param mpr_scl_pin: Pin number for MPR121 SCL, or None if the MPR121 is not used.
-        @param mpr_sda_pin: Pin number for MPR121 SDA, or None if the MPR121 is not used.
+        @param uart: Initialized UART for communication with the host.
+        @param mpr_i2c: Initialized I2C bus for the MPR121, or None without touch sensing.
+        @param pwm_freq: Frequency in Hz for both PWM outputs. Defaults to 500.
         @param touch_threshold: Filtered MPR121 values below this count as touch.
+        @param touch_channel: MPR121 electrode number (0-11). Defaults to 10.
         """
-        # Configuration options.
-        uart_id = 0
-        i2c_id = 1
-        self.touch_channel = 10
 
         # ADC for reading the fader position.
         self.adc = ADC(adc_pin)
@@ -42,11 +38,11 @@ class FaderController:
         # PWM for moving the fader motor using Adafruit TB6612.
         # @see https://www.adafruit.com/product/2448
         self.pwm1 = PWM(Pin(pwm1_pin))
-        self.pwm1.freq(500)
+        self.pwm1.freq(pwm_freq)
         self.pwm1.duty_u16(0)
 
         self.pwm2 = PWM(Pin(pwm2_pin))
-        self.pwm2.freq(500)
+        self.pwm2.freq(pwm_freq)
         self.pwm2.duty_u16(0)
 
         # TB6612 STBY pin for activating the chip.
@@ -55,11 +51,12 @@ class FaderController:
 
         # UART for communication with an external controller (e.g., Raspberry Pi).
         # TX - white cable, RX - black cable.
-        self.uart = UART(uart_id, baudrate=115200, tx=Pin(tx_pin), rx=Pin(rx_pin))
+        self.uart = uart
 
         # I2C for communication with the MPR121 for touch detection.
         # @see https://www.adafruit.com/product/1982
         self.touch_threshold = touch_threshold
+        self.touch_channel = touch_channel
         self.mpr = None  # type: MPR121 | None
         # Share the latest successful touch sample between the workers.
         self.touch_lock = _thread.allocate_lock()
@@ -68,9 +65,8 @@ class FaderController:
             'value': 0,
         }
 
-        if mpr_scl_pin is not None and mpr_sda_pin is not None:
-            i2c = I2C(i2c_id, scl=Pin(mpr_scl_pin), sda=Pin(mpr_sda_pin), freq=400000)
-            self.mpr = MPR121(i2c)
+        if mpr_i2c is not None:
+            self.mpr = MPR121(mpr_i2c)
 
         # Target position to which the worker should move the fader.
         # This value can be anything from 0.0 to 100.0.

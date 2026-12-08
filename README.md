@@ -68,7 +68,8 @@ To put everything together:
 - Wire the motorized fader potentiometer across 3.3 V and GND
   with its wiper connected to the ADC input.
 - If you are using an MPR121 touch sensor, connect the MPR121 breakout
-  to 3.3 V and GND and wire the fader's touch electrode to MPR121 channel 10.
+  to 3.3 V and GND and wire the fader's touch electrode to the MPR121 channel
+  selected by `touch_channel` (10 by default).
 
 For TB6612 channel A, use the following wiring with the demo pin settings.
 
@@ -103,7 +104,7 @@ and adjusts the motor drive as it approaches.
 The UART loop runs alongside it and keeps reporting position and touch
 state during movement.
 
-The following constructor arguments are set in the supplied
+The demo values below apply to the supplied
 [main.py](fader_controller/main.py) and
 [fader_controller_test.py](fader_controller/fader_controller_test.py).
 Use the GPIO numbers that match your wiring.
@@ -115,11 +116,11 @@ The GPIO numbers below use the Pico's GP labels.
 | `pwm1_pin` | GP14 | PWM output to the first TB6612 direction input. |
 | `pwm2_pin` | GP15 | PWM output to the opposite TB6612 direction input. |
 | `stby_pin` | GP13 | TB6612 standby input. Driven high to enable. |
-| `tx_pin` | GP16 | Controller UART transmit pin. Connect it to the host RX. |
-| `rx_pin` | GP17 | Controller UART receive pin. Connect it to the host TX. |
-| `mpr_scl_pin` | GP11 | MPR121 I2C clock. Defaults to `None`. |
-| `mpr_sda_pin` | GP10 | MPR121 I2C data. Defaults to `None`. |
+| `uart` | UART0 | Initialized UART for communication with the host. |
+| `mpr_i2c` | I2C bus | Initialized MPR121 bus. Defaults to `None`. |
+| `pwm_freq` | `500` Hz | Motor PWM frequency. Defaults to `500` Hz. |
 | `touch_threshold` | `70` | MPR121 touch detection cutoff. Defaults to `70`. |
+| `touch_channel` | `10` | MPR121 electrode (0–11). Defaults to `10`. |
 
 The controller reports a touch when the filtered reading from the selected
 MPR121 electrode is strictly below `touch_threshold`. A reading equal to
@@ -131,20 +132,15 @@ highest held reading and the lowest released reading when the ranges
 are separate. For example, if the reading is around 40 when held and 115
 when released, the default of 70 falls between them.
 
-Both controller files define these settings in the
-`# Configuration options.` block.
+The demo scripts initialize UART0 at 115200 baud on GP16 (TX) and
+GP17 (RX) and pass it as `uart`. Connect controller TX to host RX and
+controller RX to host TX. Use pins that support the selected peripherals.
 
-| Option | Default | What to adjust |
-| --- | --- | --- |
-| `uart_id` | `0` | Choose the hardware UART for your TX and RX pins. |
-| `i2c_id` | `1` | Choose the I2C peripheral for your SCL and SDA pins. |
-| `touch_channel` | `10` | Select the MPR121 electrode connected to the fader. |
-
-Use pins that support the selected UART and I2C peripherals. Provide both
-MPR121 pins to enable touch detection or omit both for a build without the
-sensor. Keep [mpr121.py](fader_controller/mpr121.py) on the Pico because the
-controller imports it at startup. The driver uses I2C address `0x5A` by
-default.
+The demo scripts initialize I2C1 at 400 kHz on GP11 (SCL) and GP10 (SDA)
+and pass the bus as `mpr_i2c`. Keep
+[mpr121.py](fader_controller/mpr121.py) on the
+Pico because the controller imports it at startup. The driver uses I2C
+address `0x5A` by default.
 
 The following photo shows a controller with the fader potentiometer connected:
 
@@ -238,9 +234,9 @@ returns the most recent touch state. Before receiving updates, these start as
 3. Reset the Pico. MicroPython runs `main.py` on startup and begins streaming
    position and touch state.
 
-**Without an MPR121:** Omit both `mpr_scl_pin` and `mpr_sda_pin` from
-the constructor call in `main.py` and in `fader_controller_test.py` if
-you run the local movement test. Copy `mpr121.py` as directed in step 2.
+**Without an MPR121:** Set `mpr_i2c = None` in `main.py` and in
+`fader_controller_test.py` if you run the local movement test. Copy
+`mpr121.py` as directed in step 2.
 
 Either controller version uses the same wiring and UART commands.
 The original adjusts motor drive based on position error and uses
