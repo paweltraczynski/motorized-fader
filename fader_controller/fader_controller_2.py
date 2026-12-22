@@ -21,15 +21,15 @@ class FaderController:
     def __init__(self, adc_pin, pwm1_pin, pwm2_pin, stby_pin, uart, mpr_i2c=None, pwm_freq=500, touch_threshold=70, touch_channel=10):
         """Initialize the fader hardware and start the movement worker.
 
-        @param adc_pin: Pin number for ADC.
-        @param pwm1_pin: Pin number for PWM1.
-        @param pwm2_pin: Pin number for PWM2.
-        @param stby_pin: Pin number for STBY.
-        @param uart: Initialized UART for communication with the host.
-        @param mpr_i2c: Initialized I2C bus for the MPR121, or None without touch sensing.
-        @param pwm_freq: Frequency in Hz for both PWM outputs. Defaults to 500.
-        @param touch_threshold: Filtered MPR121 values below this count as touch.
-        @param touch_channel: MPR121 electrode number (0-11). Defaults to 10.
+        :param adc_pin: Pin number for ADC.
+        :param pwm1_pin: Pin number for PWM1.
+        :param pwm2_pin: Pin number for PWM2.
+        :param stby_pin: Pin number for STBY.
+        :param uart: Initialized UART for communication with the host.
+        :param mpr_i2c: Initialized I2C bus for the MPR121, or None without touch sensing.
+        :param pwm_freq: Frequency in Hz for both PWM outputs. Defaults to 500.
+        :param touch_threshold: Filtered MPR121 values below this count as touch.
+        :param touch_channel: MPR121 electrode number (0-11). Defaults to 10.
         """
 
         # ADC for reading the fader position.
@@ -94,7 +94,7 @@ class FaderController:
         """
         Drives the motor toward the higher fader position.
 
-        @param speed: The motor speed (0-100).
+        :param speed: The motor speed (0-100).
         """
         speed = min(max(speed, 0), 100)
         duty = int(speed / 100 * 65535)
@@ -106,7 +106,7 @@ class FaderController:
         """
         Drives the motor toward the lower fader position.
 
-        @param speed: The motor speed (0-100).
+        :param speed: The motor speed (0-100).
         """
         speed = min(max(speed, 0), 100)
         duty = int(speed / 100 * 65535)
@@ -125,7 +125,7 @@ class FaderController:
         """
         Applies dynamic braking and then stops the motor.
 
-        @param duration: Duration of dynamic braking in milliseconds.
+        :param duration: Duration of dynamic braking in milliseconds.
         """
         self.pwm1.duty_u16(65535)
         self.pwm2.duty_u16(65535)
@@ -144,7 +144,7 @@ class FaderController:
         This method is invoked from the communication worker loop,
         and the result is passed back over the serial port.
 
-        @param samples: Number of readings to average for noise reduction.
+        :param samples: Number of readings to average for noise reduction.
 
         @return: The fader percent position, 0.0 to 100.0.
         """
@@ -169,7 +169,7 @@ class FaderController:
 
         This method is invoked from the communication worker loop.
 
-        @param percent: Desired position from 0.0 to 100.0.
+        :param percent: Desired position from 0.0 to 100.0.
         """
         # If the user holds the fader, don't issue movement requests.
         # This discards new moveTo() commands received while the fader is held.
@@ -185,7 +185,7 @@ class FaderController:
         """
         Returns touch state (true/false + touch int value).
 
-        @param wait: Wait for the sensor lock if another worker holds it.
+        :param wait: Wait for the sensor lock if another worker holds it.
             If False, returns the last sample while the lock is busy.
 
         @return: A dict with boolean 'touch' and integer 'value'.
